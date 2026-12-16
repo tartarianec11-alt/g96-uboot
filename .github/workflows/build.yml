@@ -14,6 +14,7 @@ jobs:
         run: |
           H="github.com"
           git clone --depth=1 "https://${H}/ARM-software/arm-trusted-firmware.git" atf
+          git -C atf submodule update --init --depth=1
           make -C atf CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 DEBUG=1 bl31 -j$(nproc)
 
       - name: Configure and build U-Boot v2024.01
