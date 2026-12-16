@@ -12,12 +12,14 @@ jobs:
 
       - name: Build TF-A bl31 (sun50i_h616)
         run: |
-          git clone --depth=1 https://github.com atf
+          H="github.com"
+          git clone --depth=1 "https://${H}/ARM-software/arm-trusted-firmware.git" atf
           make -C atf CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 DEBUG=1 bl31 -j$(nproc)
 
       - name: Configure and build U-Boot v2024.01
         run: |
-          git clone --depth=1 --branch v2024.01 https://github.com uboot
+          H="github.com"
+          git clone --depth=1 --branch v2024.01 "https://${H}/u-boot/u-boot.git" uboot
           cd uboot
           python3 -c '
           import re
