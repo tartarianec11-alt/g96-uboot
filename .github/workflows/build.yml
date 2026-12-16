@@ -1,0 +1,47 @@
+name: Build U-Boot G96 1.5GB LPDDR3
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git build-essential gcc-aarch64-linux-gnu bison flex libssl-dev bc python3-dev swig python3-setuptools
+
+      - name: Build TF-A bl31 (sun50i_h616)
+        run: |
+          git clone --depth=1 https://github.com atf
+          make -C atf CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 DEBUG=1 bl31 -j$(nproc)
+
+      - name: Configure and build U-Boot v2024.01
+        run: |
+          git clone --depth=1 --branch v2024.01 https://github.com uboot
+          cd uboot
+          python3 -c '
+          import re
+          p = "arch/arm/mach-sunxi/Kconfig"
+          s = open(p).read()
+          s = re.sub(r"(config SUNXI_DRAM_MAX_SIZE[\s\S]*?default\s+)0x[0-9a-fA-F]+", r"\g<1>0x60000000", s)
+          open(p, "w").write(s)
+          '
+          make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin x96_mate_defconfig
+          ./scripts/config --enable DRAM_SUNXI_ODT_EN
+          ./scripts/config --enable DRAM_SUN50I_H616_LPDDR3
+          ./scripts/config --disable DRAM_SUN50I_H616_DDR3
+          ./scripts/config --disable DRAM_SUN50I_H616_DDR4
+          ./scripts/config --set-val DRAM_CLK 720
+          ./scripts/config --set-val DRAM_SUN50I_H616_DX_ODT 0x06060606
+          ./scripts/config --set-val DRAM_SUN50I_H616_DX_DRI 0x0d0d0d0d
+          ./scripts/config --set-val DRAM_SUN50I_H616_CA_DRI 0x1919
+          ./scripts/config --set-val DRAM_SUN50I_H616_TPR13 0x26061
+          ./scripts/config --enable AXP1530_POWER
+          make CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin -j$(nproc)
+
+      - name: Upload u-boot-sunxi-with-spl.bin
+        uses: actions/upload-artifact@v4
+        with:
+          name: u-boot-g96-1536m
+          path: uboot/u-boot-sunxi-with-spl.bin
