@@ -33,12 +33,9 @@ jobs:
           print("LPDDR3 symbols:", re.findall(r"config\s+(\S*LPDDR3\S*)", s))
           '
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin x96_mate_defconfig
-          LPDDR3_SYM=$(grep -oE 'SUNXI_DRAM_[A-Z0-9_]*LPDDR3' arch/arm/mach-sunxi/Kconfig | head -n1)
-          ./scripts/config --disable SUNXI_DRAM_H616_DDR3
+          ./scripts/config --disable SUNXI_DRAM_H616_DDR3_1333
           ./scripts/config --disable SUNXI_DRAM_H616_LPDDR4
-          ./scripts/config --disable SUNXI_DRAM_DDR3
-          ./scripts/config --disable SUNXI_DRAM_LPDDR4
-          if [ -n "$LPDDR3_SYM" ]; then ./scripts/config --enable "$LPDDR3_SYM"; fi
+          ./scripts/config --enable SUNXI_DRAM_H616_LPDDR3
           ./scripts/config --set-val DRAM_CLK 720
           ./scripts/config --set-val DRAM_SUN50I_H616_TPR6 0x2fb08080
           ./scripts/config --set-val DRAM_SUN50I_H616_DX_ODT 0x06060606
