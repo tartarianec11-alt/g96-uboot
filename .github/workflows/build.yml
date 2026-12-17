@@ -1,62 +1,19 @@
-name: Build U-Boot G96 1.5GB LPDDR3
+name: X96Q LPDDR3 Build
 on: [workflow_dispatch]
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Install toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git build-essential gcc-aarch64-linux-gnu bison flex libssl-dev bc python3-dev swig python3-setuptools
-
-      - name: Build TF-A bl31 (sun50i_h616)
+      - name: Build X96Q LPDDR3 image
         run: |
           H="github.com"
-          git clone --depth=1 "https://${H}/ARM-software/arm-trusted-firmware.git" atf
-          git -C atf submodule update --init --depth=1
-          make -C atf CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 DEBUG=1 bl31 -j$(nproc)
+          git clone --depth=1 -b X96Q-TVBOX-LPDDR3 "https://${H}/sicXnull/armbian-build.git" ab
+          cd ab
+          ./compile.sh build BOARD=x96q-tvbox BRANCH=current BUILD_DESKTOP=no BUILD_MINIMAL=yes EXPERT=yes KERNEL_CONFIGURE=no KERNEL_GIT=shallow RELEASE=bookworm
 
-      - name: Configure and build U-Boot v2024.01
-        run: |
-          H="github.com"
-          git clone --depth=1 --branch v2024.01 "https://${H}/u-boot/u-boot.git" uboot
-          cd uboot
-          python3 -c '
-          import re
-          kp = "arch/arm/mach-sunxi/Kconfig"
-          ks = open(kp).read()
-          ks = re.sub(r"(config SUNXI_DRAM_MAX_SIZE[\s\S]*?default\s+)0x[0-9a-fA-F]+", r"\g<1>0x60000000", ks)
-          open(kp, "w").write(ks)
-
-          cp = "arch/arm/mach-sunxi/dram_sun50i_h616.c"
-          cs = open(cp).read()
-          for i, line in enumerate(cs.splitlines(), 1):
-              if "This DRAM setup" in line:
-                  print(f"MATCH line {i}: {line}")
-          cs_new = cs.replace(
-              "panic(\"This DRAM setup is currently not supported.\\n\");",
-              "printf(\"DBG type=%d clk=%d\\n\", para->type, para->clk);"
-          )
-          assert cs_new != cs, "panic string not found"
-          open(cp, "w").write(cs_new)
-          '
-          make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin x96_mate_defconfig
-          ./scripts/config --disable SUNXI_DRAM_H616_DDR3_1333
-          ./scripts/config --disable SUNXI_DRAM_H616_LPDDR4
-          ./scripts/config --enable SUNXI_DRAM_H616_LPDDR3
-          ./scripts/config --set-val DRAM_CLK 720
-          ./scripts/config --set-val DRAM_SUN50I_H616_TPR6 0x2fb08080
-          ./scripts/config --set-val DRAM_SUN50I_H616_DX_ODT 0x06060606
-          ./scripts/config --set-val DRAM_SUN50I_H616_DX_DRI 0x0d0d0d0d
-          ./scripts/config --set-val DRAM_SUN50I_H616_CA_DRI 0x1919
-          ./scripts/config --enable AXP1530_POWER
-          make CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "CONFIG_SUNXI_DRAM_|CONFIG_DRAM_CLK=|CONFIG_AXP" .config
-          make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin -j$(nproc)
-
-      - name: Upload u-boot-sunxi-with-spl.bin
+      - name: Upload built image
         uses: actions/upload-artifact@v4
         with:
-          name: u-boot-g96-1536m
-          path: uboot/u-boot-sunxi-with-spl.bin
+          name: x96q-lpddr3-image
+          path: ab/output/images/*.img*
