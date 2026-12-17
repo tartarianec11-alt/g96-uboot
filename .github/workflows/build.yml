@@ -21,7 +21,9 @@ jobs:
         run: |
           H="github.com"
           git clone --depth=1 --branch v2024.01 "https://${H}/u-boot/u-boot.git" uboot
+          git clone --depth=1 "https://${H}/ag88/1.5GB_Fix_for_Armbian_on_OrangePiZero3.git" opz3fix
           cd uboot
+          git apply --ignore-whitespace ../opz3fix/patches/1.5GB_OPZ3_fix.patch || true
           python3 -c '
           import re
           p = "arch/arm/mach-sunxi/Kconfig"
@@ -41,6 +43,7 @@ jobs:
           ./scripts/config --set-val DRAM_SUN50I_H616_TPR13 0x26061
           ./scripts/config --enable AXP1530_POWER
           make CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          grep -E "CONFIG_DRAM_|SUNXI_DRAM_MAX_SIZE" .config
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin -j$(nproc)
 
       - name: Upload u-boot-sunxi-with-spl.bin
