@@ -18,8 +18,9 @@ jobs:
           H="github.com"
           git clone --depth=1 "https://${H}/apritzel/sunxi-fw.git" sfw
           make -C sfw
+          truncate -s 65536 boot0.bin
           ./sfw/sunxi-fw info -v boot0.bin | tee dram_dump.txt
-
+          
       - name: Build TF-A bl31 (sun50i_h616)
         run: |
           H="github.com"
