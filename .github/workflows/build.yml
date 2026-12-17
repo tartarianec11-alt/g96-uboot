@@ -17,7 +17,7 @@ jobs:
           git -C atf submodule update --init --depth=1
           make -C atf CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 DEBUG=1 bl31 -j$(nproc)
 
-      - name: Configure and build U-Boot v2024.01
+       - name: Configure and build U-Boot v2024.01
         run: |
           H="github.com"
           git clone --depth=1 --branch v2024.01 "https://${H}/u-boot/u-boot.git" uboot
@@ -30,20 +30,23 @@ jobs:
           s = open(p).read()
           s = re.sub(r"(config SUNXI_DRAM_MAX_SIZE[\s\S]*?default\s+)0x[0-9a-fA-F]+", r"\g<1>0x60000000", s)
           open(p, "w").write(s)
+          print("LPDDR3 symbols:", re.findall(r"config\s+(\S*LPDDR3\S*)", s))
           '
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin x96_mate_defconfig
-          ./scripts/config --enable DRAM_SUNXI_ODT_EN
-          ./scripts/config --enable DRAM_SUN50I_H616_LPDDR3
-          ./scripts/config --disable DRAM_SUN50I_H616_DDR3
-          ./scripts/config --disable DRAM_SUN50I_H616_DDR4
+          LPDDR3_SYM=$(grep -oE 'SUNXI_DRAM_[A-Z0-9_]*LPDDR3' arch/arm/mach-sunxi/Kconfig | head -n1)
+          ./scripts/config --disable SUNXI_DRAM_H616_DDR3
+          ./scripts/config --disable SUNXI_DRAM_H616_LPDDR4
+          ./scripts/config --disable SUNXI_DRAM_DDR3
+          ./scripts/config --disable SUNXI_DRAM_LPDDR4
+          if [ -n "$LPDDR3_SYM" ]; then ./scripts/config --enable "$LPDDR3_SYM"; fi
           ./scripts/config --set-val DRAM_CLK 720
+          ./scripts/config --set-val DRAM_SUN50I_H616_TPR6 0x2fb08080
           ./scripts/config --set-val DRAM_SUN50I_H616_DX_ODT 0x06060606
           ./scripts/config --set-val DRAM_SUN50I_H616_DX_DRI 0x0d0d0d0d
           ./scripts/config --set-val DRAM_SUN50I_H616_CA_DRI 0x1919
-          ./scripts/config --set-val DRAM_SUN50I_H616_TPR13 0x26061
           ./scripts/config --enable AXP1530_POWER
           make CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "CONFIG_DRAM_|SUNXI_DRAM_MAX_SIZE" .config
+          grep -E "CONFIG_(SUNXI_)?DRAM_|SUNXI_DRAM_MAX_SIZE" .config
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin -j$(nproc)
 
       - name: Upload u-boot-sunxi-with-spl.bin
