@@ -21,16 +21,25 @@ jobs:
         run: |
           H="github.com"
           git clone --depth=1 --branch v2024.01 "https://${H}/u-boot/u-boot.git" uboot
-          git clone --depth=1 "https://${H}/ag88/1.5GB_Fix_for_Armbian_on_OrangePiZero3.git" opz3fix
           cd uboot
-          git apply --ignore-whitespace ../opz3fix/patches/1.5GB_OPZ3_fix.patch || true
           python3 -c '
           import re
-          p = "arch/arm/mach-sunxi/Kconfig"
-          s = open(p).read()
-          s = re.sub(r"(config SUNXI_DRAM_MAX_SIZE[\s\S]*?default\s+)0x[0-9a-fA-F]+", r"\g<1>0x60000000", s)
-          open(p, "w").write(s)
-          print("LPDDR3 symbols:", re.findall(r"config\s+(\S*LPDDR3\S*)", s))
+          kp = "arch/arm/mach-sunxi/Kconfig"
+          ks = open(kp).read()
+          ks = re.sub(r"(config SUNXI_DRAM_MAX_SIZE[\s\S]*?default\s+)0x[0-9a-fA-F]+", r"\g<1>0x60000000", ks)
+          open(kp, "w").write(ks)
+
+          cp = "arch/arm/mach-sunxi/dram_sun50i_h616.c"
+          cs = open(cp).read()
+          for i, line in enumerate(cs.splitlines(), 1):
+              if "This DRAM setup" in line:
+                  print(f"MATCH line {i}: {line}")
+          cs_new = cs.replace(
+              "panic(\"This DRAM setup is currently not supported.\\n\");",
+              "printf(\"DBG type=%d clk=%d tpr13=0x%x\\n\", para->type, para->clk, para->tpr13);"
+          )
+          assert cs_new != cs, "panic string not found"
+          open(cp, "w").write(cs_new)
           '
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin x96_mate_defconfig
           ./scripts/config --disable SUNXI_DRAM_H616_DDR3_1333
@@ -43,7 +52,7 @@ jobs:
           ./scripts/config --set-val DRAM_SUN50I_H616_CA_DRI 0x1919
           ./scripts/config --enable AXP1530_POWER
           make CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "CONFIG_(SUNXI_)?DRAM_|SUNXI_DRAM_MAX_SIZE" .config
+          grep -E "CONFIG_SUNXI_DRAM_|CONFIG_DRAM_CLK=|CONFIG_AXP" .config
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin -j$(nproc)
 
       - name: Upload u-boot-sunxi-with-spl.bin
