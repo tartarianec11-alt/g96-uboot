@@ -10,7 +10,9 @@ jobs:
           H="github.com"
           git clone --depth=1 -b X96Q-TVBOX-LPDDR3 "https://${H}/sicXnull/armbian-build.git" ab
           cd ab
-          ./compile.sh build BOARD=x96q-tvbox BRANCH=current BUILD_DESKTOP=no BUILD_MINIMAL=yes EXPERT=yes KERNEL_CONFIGURE=no KERNEL_GIT=shallow RELEASE=bookworm
+          BOARD_NAME=$(ls config/boards/*x96* 2>/dev/null | head -n1 | xargs -r basename | sed -E 's/\.(conf|csc|wip|tvb)$//')
+          echo "Detected BOARD_NAME=${BOARD_NAME}"
+          ./compile.sh build BOARD="${BOARD_NAME}" BRANCH=current BUILD_DESKTOP=no BUILD_MINIMAL=yes EXPERT=yes KERNEL_CONFIGURE=no KERNEL_GIT=shallow RELEASE=bookworm PREFER_DOCKER=no
 
       - name: Upload built image
         uses: actions/upload-artifact@v4
