@@ -36,7 +36,7 @@ jobs:
                   print(f"MATCH line {i}: {line}")
           cs_new = cs.replace(
               "panic(\"This DRAM setup is currently not supported.\\n\");",
-              "printf(\"DBG type=%d clk=%d tpr13=0x%x\\n\", para->type, para->clk, para->tpr13);"
+              "printf(\"DBG type=%d clk=%d\\n\", para->type, para->clk);"
           )
           assert cs_new != cs, "panic string not found"
           open(cp, "w").write(cs_new)
