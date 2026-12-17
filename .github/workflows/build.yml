@@ -11,7 +11,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y git build-essential gcc-aarch64-linux-gnu bison flex libssl-dev bc python3-dev swig python3-setuptools
+          sudo apt-get install -y git build-essential gcc-aarch64-linux-gnu bison flex libssl-dev bc python3-dev swig python3-setuptools libfdt-dev
 
       - name: Extract exact DRAM params from boot0.bin
         run: |
