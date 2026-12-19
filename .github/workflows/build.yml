@@ -1,4 +1,4 @@
-name: Build U-Boot G96 Exact boot0
+name: Build U-Boot G96 Exact 1536M
 on: [workflow_dispatch]
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
           git -C atf submodule update --init --depth=1
           make -C atf CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 DEBUG=1 bl31 -j$(nproc)
 
-      - name: Build U-Boot with exact boot0 DRAM values
+      - name: Build U-Boot with exact boot0 values and 1536 MiB
         run: |
           H="github.com"
           git clone --depth=1 --branch v2024.01 "https://${H}/u-boot/u-boot.git" uboot
@@ -28,12 +28,23 @@ jobs:
           ks = open(kp).read()
           ks = re.sub(r"(config SUNXI_DRAM_MAX_SIZE[\s\S]*?default\s+)0x[0-9a-fA-F]+", r"\g<1>0x60000000", ks)
           open(kp, "w").write(ks)
+
+          cp = "arch/arm/mach-sunxi/dram_sun50i_h616.c"
+          cs = open(cp).read()
+          cs = re.sub(
+              r"(unsigned long sunxi_dram_init\(void\)\s*\{[\s\S]*?)return\s+mctl_calc_size\([^;]+;",
+              r"\1return 1536UL * 1024 * 1024;",
+              cs,
+              count=1
+          )
+          open(cp, "w").write(cs)
           '
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin x96_mate_defconfig
           ./scripts/config --disable SUNXI_DRAM_H616_DDR3_1333
           ./scripts/config --disable SUNXI_DRAM_H616_LPDDR4
           ./scripts/config --enable SUNXI_DRAM_H616_LPDDR3
-          ./scripts/config --enable AXP1530_POWER
+          ./scripts/config --disable AXP305_POWER
+          ./scripts/config --enable AXP313_POWER
           ./scripts/config --set-val DRAM_CLK 720
           ./scripts/config --set-val DRAM_SUN50I_H616_ODT_EN 0x1
           ./scripts/config --set-val DRAM_SUN50I_H616_DX_ODT 0x06060606
@@ -46,11 +57,11 @@ jobs:
           ./scripts/config --set-val DRAM_SUN50I_H616_TPR11 0xaa889967
           ./scripts/config --set-val DRAM_SUN50I_H616_TPR12 0xeeee8979
           make CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "CONFIG_SUNXI_DRAM_|CONFIG_DRAM_CLK=|CONFIG_DRAM_SUN50I_H616_" .config
+          grep -E "CONFIG_AXP|CONFIG_SUNXI_DRAM_MAX_SIZE" .config
           make CROSS_COMPILE=aarch64-linux-gnu- BL31=../atf/build/sun50i_h616/debug/bl31.bin -j$(nproc)
 
       - name: Upload u-boot-sunxi-with-spl.bin
         uses: actions/upload-artifact@v4
         with:
-          name: u-boot-g96-exact
+          name: u-boot-g96-1536m-fixed
           path: uboot/u-boot-sunxi-with-spl.bin
